@@ -1,0 +1,76 @@
+name: Maderas Finas - Frontend CI
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'eslint.config.js'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - '.github/workflows/frontend-ci.yml'
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-testing:
+    name: Testing y compilacion
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v6
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Verificar versiones
+        run: |
+          node --version
+          npm --version
+
+      - name: Instalar dependencias
+        id: dependencias
+        run: npm ci --no-audit --no-fund
+
+      - name: Ejecutar pruebas y cobertura
+        run: npm run test:coverage -- --coverage.reportOnFailure
+
+      - name: Publicar informe de cobertura
+        if: always() && steps.dependencias.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-frontend
+          path: coverage/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Compilar aplicacion React
+        if: always() && steps.dependencias.outcome == 'success'
+        run: npm run build
+
+      - name: Publicar frontend compilado
+        if: always() && steps.dependencias.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: maderas-finas-frontend
+          path: dist/
+          retention-days: 30
+          if-no-files-found: warn
