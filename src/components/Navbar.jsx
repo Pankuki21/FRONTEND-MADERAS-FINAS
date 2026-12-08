@@ -98,6 +98,14 @@ export default function Navbar({
                     Ofertas
                   </Link>
                 </li>
+
+                {tipoUsuario === 'cliente' && (
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/mis-despachos">
+                      Mis despachos
+                    </Link>
+                  </li>
+                )}
               </>
             )}
           </ul>

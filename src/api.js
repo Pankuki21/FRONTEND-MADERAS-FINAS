@@ -1,6 +1,33 @@
 const API_ROOT =
   import.meta.env?.VITE_API_ROOT || '/maderas-finas-api';
 
+// Alias públicos definidos únicamente en el Gateway. Las páginas no reciben
+// nombres internos de microservicios en las URL enviadas al servidor.
+const MASCARAS = {
+  auth: 'q7m4',
+  users: 'q7m4',
+  products: 'x2k8',
+  categories: 'x2k8',
+  inventory: 'v9c3',
+  suppliers: 'b4n6',
+  purchases: 'b4n6',
+  cart: 'r5d1',
+  orders: 'r5d1',
+  payments: 'r5d1',
+  shipments: 't8p2',
+  returns: 't8p2',
+  reports: 'z3h7'
+};
+
+function rutaPublica(path) {
+  const [recurso, ...resto] = path.split('/');
+  const mascara = MASCARAS[recurso];
+  if (!mascara) return path;
+  return resto.length
+    ? `${mascara}/${recurso}/${resto.join('/')}`
+    : `${mascara}/${recurso}`;
+}
+
 export async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
   let body = options.body;
@@ -14,7 +41,7 @@ export async function apiRequest(path, options = {}) {
     body = JSON.stringify(body);
   }
 
-  const response = await fetch(`${API_ROOT}/api/v1/${path}`, {
+  const response = await fetch(`${API_ROOT}/api/v1/${rutaPublica(path)}`, {
     ...options,
     body,
     headers,
@@ -31,11 +58,11 @@ export async function apiRequest(path, options = {}) {
       : await response.text();
 
   if (!response.ok) {
+    const mensaje = typeof payload === 'string'
+      ? payload
+      : payload?.detail || payload?.message || payload?.error;
     const error = new Error(
-      payload?.detail ||
-      payload?.message ||
-      payload?.error ||
-      `Error ${response.status}`
+      mensaje || `Error ${response.status}`
     );
     error.status = response.status;
     throw error;
@@ -206,6 +233,8 @@ export const apiUpdateOrderStatus = (id, estado) =>
 
 export const apiShipments = () => apiRequest('shipments');
 
+export const apiMyShipments = () => apiRequest('shipments/mine');
+
 export const apiCreateShipment = despacho =>
   apiRequest('shipments', {
     method: 'POST',
@@ -305,3 +334,43 @@ export const apiCreateReturn = (solicitud, claveIdempotencia) => {
     body: solicitud
   });
 };
+
+// INVENTARIO
+export const apiInventory = () => apiRequest('inventory');
+export const apiInventoryMovements = () => apiRequest('inventory/movements');
+export const apiCreateInventoryMovement = movimiento =>
+  apiRequest('inventory/movements', { method: 'POST', body: movimiento });
+
+// PROVEEDORES Y COMPRAS
+export const apiSuppliers = () => apiRequest('suppliers');
+export const apiCreateSupplier = proveedor =>
+  apiRequest('suppliers', { method: 'POST', body: proveedor });
+export const apiUpdateSupplier = (id, proveedor) =>
+  apiRequest(`suppliers/${encodeURIComponent(id)}`, { method: 'PUT', body: proveedor });
+export const apiDeleteSupplier = id =>
+  apiRequest(`suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const apiPurchases = () => apiRequest('purchases');
+export const apiCreatePurchase = orden =>
+  apiRequest('purchases', { method: 'POST', body: orden });
+export const apiUpdatePurchase = (id, orden) =>
+  apiRequest(`purchases/${encodeURIComponent(id)}`, { method: 'PUT', body: orden });
+export const apiReceivePurchase = id =>
+  apiRequest(`purchases/${encodeURIComponent(id)}/receipt`, { method: 'PUT' });
+export const apiDeletePurchase = id =>
+  apiRequest(`purchases/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+// HISTORIAL DE REPORTES Y PAGOS
+export const apiPaymentByOrder = id =>
+  apiRequest(`payments/${encodeURIComponent(String(id).replace('PED-', ''))}`);
+export const apiSavedReports = () => apiRequest('reports/history');
+export const apiSaveReport = (nombre, descripcion, desde, hasta) => {
+  const params = new URLSearchParams({ nombre });
+  if (descripcion) params.set('descripcion', descripcion);
+  if (desde) params.set('desde', desde);
+  if (hasta) params.set('hasta', hasta);
+  return apiRequest(`reports/history?${params}`, { method: 'POST' });
+};
+export const apiRenameSavedReport = (id, solicitud) =>
+  apiRequest(`reports/history/${encodeURIComponent(id)}`, { method: 'PUT', body: solicitud });
+export const apiDeleteSavedReport = id =>
+  apiRequest(`reports/history/${encodeURIComponent(id)}`, { method: 'DELETE' });

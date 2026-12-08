@@ -13,12 +13,13 @@ import {
   render,
   screen,
   fireEvent,
-  cleanup
+  cleanup,
+  waitFor
 } from '@testing-library/react';
 
 import { MemoryRouter } from 'react-router-dom';
 
-import { RutasApp } from '../src/App';
+import App, { RutasApp } from '../src/App';
 
 describe('Rutas protegidas - Maderas Finas', () => {
 
@@ -114,6 +115,7 @@ describe('Rutas protegidas - Maderas Finas', () => {
   beforeEach(() => {
 
     localStorage.clear();
+    window.history.replaceState({}, '', '/');
 
     vi.spyOn(globalThis, 'fetch')
       .mockImplementation(async (url) => {
@@ -121,7 +123,7 @@ describe('Rutas protegidas - Maderas Finas', () => {
         const ruta = String(url);
 
         if (
-          ruta.includes('/api/v1/reports/sales')
+          ruta.includes('/api/v1/z3h7/reports/sales')
         ) {
 
           return respuesta(reporte);
@@ -195,6 +197,189 @@ describe('Rutas protegidas - Maderas Finas', () => {
 
   };
 
+  it('inicia la tienda y carga catálogo y sesión desde la API', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 })).toBeTruthy();
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/q7m4/auth/me'),
+      expect.objectContaining({ credentials: 'include' })
+    );
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/x2k8/products'),
+      expect.objectContaining({ credentials: 'include' })
+    );
+  });
+
+  it('sincroniza el carrito remoto cuando inicia una sesión de cliente', async () => {
+    globalThis.fetch.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({ usuario: cliente });
+      if (ruta.includes('/api/v1/r5d1/cart') && opciones.method === 'PUT') return respuesta({});
+      if (ruta.includes('/api/v1/r5d1/cart')) return respuesta({ articulos: [{ codigo: 'PR001', cantidad: 2 }] });
+      if (ruta.endsWith('/products')) return respuesta([producto]);
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    expect(await screen.findByText('Mesa de comedor')).toBeTruthy();
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'),
+      expect.objectContaining({ method: 'PUT' })
+    ));
+  });
+
+  it('limpia artículos inválidos, limita cantidades al stock, vacía el carrito remoto y cierra sesión', async () => {
+    localStorage.setItem('maderas_finas_carrito', JSON.stringify([
+      { codigo: 'PR001', cantidad: 5 },
+      { codigo: 'PR002', cantidad: 1 }
+    ]));
+    globalThis.fetch.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      const metodo = opciones.method || 'GET';
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({ usuario: cliente });
+      if (ruta.endsWith('/api/v1/x2k8/products')) return respuesta([
+        { ...producto, stock: 2 },
+        { codigo: 'PR002', nombre: 'Silla', categoria: 'Muebles', material: 'Pino', precio: 65000, stock: 0 }
+      ]);
+      if (ruta.includes('/api/v1/r5d1/cart') && metodo === 'GET') return respuesta({ articulos: [
+        { codigo: 'PR001', cantidad: 0 }, { codigo: 'PR002', cantidad: 5 }, { codigo: 'NO-EXISTE', cantidad: 1 }
+      ] });
+      if (ruta.includes('/api/v1/r5d1/cart')) return respuesta({});
+      if (ruta.includes('/api/v1/q7m4/auth/logout')) return respuesta({});
+      return respuesta({}, 404);
+    });
+
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'),
+      expect.objectContaining({ method: 'PUT' })
+    ));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Productos' })[0]);
+    expect(await screen.findByText('Mesa de comedor')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: /agregar al carrito/i })[0]);
+    expect(await screen.findByText(/Stock máximo alcanzado/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /carrito/i }));
+    expect(await screen.findByRole('heading', { name: 'Mi carrito de compras' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Vaciar carrito' }));
+    expect(await screen.findByText('Tu carrito está vacío')).toBeTruthy();
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'),
+      expect.objectContaining({ method: 'DELETE' })
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/q7m4/auth/logout'),
+      expect.objectContaining({ method: 'POST' })
+    ));
+    expect(await screen.findByRole('link', { name: 'Iniciar Sesión' })).toBeTruthy();
+  });
+
+  it('mantiene el carrito local para visitantes y soporta catálogos no válidos', async () => {
+    globalThis.fetch.mockImplementation(async url => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({}, 401);
+      if (ruta.includes('/api/v1/x2k8/products')) return respuesta({ mensaje: 'sin catálogo' });
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    fireEvent.click(screen.getAllByRole('link', { name: 'Productos' })[0]);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('/api/v1/r5d1/cart'))).toBe(false);
+  });
+
+  it('permite al visitante guardar artículos localmente sin invocar el servicio de carrito', async () => {
+    globalThis.fetch.mockImplementation(async url => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({}, 401);
+      if (ruta.includes('/api/v1/x2k8/products')) return respuesta([producto]);
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    fireEvent.click(screen.getAllByRole('link', { name: 'Productos' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /agregar al carrito/i }));
+    expect(await screen.findByText(/se agregó correctamente al carrito/)).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('maderas_finas_carrito'))).toHaveLength(1);
+    expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('/api/v1/r5d1/cart'))).toBe(false);
+  });
+
+  it('inicia una sesión con un carrito vacío y combina cantidades locales sin datos remotos', async () => {
+    localStorage.setItem('maderas_finas_carrito', JSON.stringify([{ codigo: 'PR002', cantidad: 0 }]));
+    globalThis.fetch.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      const metodo = opciones.method || 'GET';
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({ usuario: cliente });
+      if (ruta.includes('/api/v1/x2k8/products')) return respuesta([
+        producto,
+        { codigo: 'PR002', nombre: 'Silla', categoria: 'Muebles', material: 'Pino', precio: 65000, stock: 4 }
+      ]);
+      if (ruta.includes('/api/v1/r5d1/cart') && metodo === 'GET') return respuesta({ articulos: null });
+      if (ruta.includes('/api/v1/r5d1/cart')) return respuesta({});
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'), expect.objectContaining({ method: 'PUT' })
+    ));
+    expect(JSON.parse(localStorage.getItem('maderas_finas_carrito'))[0]).toMatchObject({ codigo: 'PR002', cantidad: 1 });
+  });
+
+  it('vacía en servidor el carrito de cliente que no tiene productos combinables', async () => {
+    globalThis.fetch.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({ usuario: cliente });
+      if (ruta.includes('/api/v1/x2k8/products')) return respuesta([{ ...producto, stock: 0 }]);
+      if (ruta.includes('/api/v1/r5d1/cart') && opciones.method === 'DELETE') return respuesta({});
+      if (ruta.includes('/api/v1/r5d1/cart')) return respuesta({ articulos: [] });
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'), expect.objectContaining({ method: 'DELETE' })
+    ));
+  });
+
+  it('sincroniza un artículo nuevo agregado en una sesión de cliente', async () => {
+    globalThis.fetch.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      const metodo = opciones.method || 'GET';
+      if (ruta.includes('/api/v1/q7m4/auth/me')) return respuesta({ usuario: cliente });
+      if (ruta.includes('/api/v1/x2k8/products')) return respuesta([producto]);
+      if (ruta.includes('/api/v1/r5d1/cart') && metodo === 'GET') return respuesta({ articulos: [] });
+      if (ruta.includes('/api/v1/r5d1/cart')) return respuesta({});
+      return respuesta({}, 404);
+    });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Maderas Finas', level: 1 });
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'), expect.objectContaining({ method: 'DELETE' })
+    ));
+    fireEvent.click(screen.getAllByRole('link', { name: 'Productos' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /agregar al carrito/i }));
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/r5d1/cart'), expect.objectContaining({ method: 'PUT' })
+    ));
+    expect(JSON.parse(localStorage.getItem('maderas_finas_carrito'))[0]).toMatchObject({ codigo: 'PR001', cantidad: 1 });
+  });
+
+  it('ignora la respuesta de inicio de sesión si la aplicación se desmontó', async () => {
+    let resolverUsuario;
+    let resolverProductos;
+    globalThis.fetch.mockImplementation(url => new Promise(resolve => {
+      if (String(url).includes('/auth/me')) resolverUsuario = resolve;
+      else resolverProductos = resolve;
+    }));
+    const vista = render(<App />);
+    vista.unmount();
+    resolverUsuario(respuesta({ usuario: cliente }));
+    resolverProductos(respuesta([producto]));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+
   const comprobarLogin = () => {
 
     expect(
@@ -258,7 +443,7 @@ describe('Rutas protegidas - Maderas Finas', () => {
     globalThis.fetch.mock.calls.filter(
 
       ([url]) => String(url)
-        .includes('/api/v1/reports/sales')
+        .includes('/api/v1/z3h7/reports/sales')
 
     );
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { apiSalesReport } from '../../api';
+import { apiSalesReport, apiSaveReport } from '../../api';
 
 // Formato monetario chileno
 
@@ -86,6 +86,17 @@ export default function Ventas() {
 
   const [error, setError] =
     useState('');
+
+  const guardarReporte = async () => {
+    const nombre = window.prompt('Nombre para guardar este reporte');
+    if (!nombre?.trim()) return;
+    try {
+      await apiSaveReport(nombre.trim(), 'Reporte de ventas y pagos', consulta.desde, consulta.hasta);
+      window.alert('Reporte guardado en el historial.');
+    } catch (errorGuardado) {
+      setError(errorGuardado.message || 'No se pudo guardar el reporte.');
+    }
+  };
 
   // Consultar datos reales
 
@@ -246,6 +257,11 @@ export default function Ventas() {
         y pedidos registrados de Maderas Finas.
       </p>
 
+      <div className="d-flex gap-2 mb-3">
+        <Link to="/admin/reportes/historial" className="btn btn-outline-madera">Historial de reportes</Link>
+        {reporte && <button type="button" className="btn btn-madera" onClick={guardarReporte}>Guardar reporte</button>}
+      </div>
+
       {/* FILTROS */}
 
       <div className="card shadow-sm mb-4">
@@ -398,7 +414,7 @@ export default function Ventas() {
             <Indicador
               titulo="Monto de pedidos no anulados"
               valor={formatoMoneda(
-                reporte.montoTotalPedidos
+                reporte.montoTotalVentas ?? reporte.montoTotalPedidos
               )}
             />
 
@@ -450,6 +466,11 @@ export default function Ventas() {
                 reporte.pedidosAnulados
               )}
             />
+
+            <Indicador titulo="Pagos aprobados" valor={formatoNumero(reporte.pagosAprobados)} />
+            <Indicador titulo="Monto pagado aprobado" valor={formatoMoneda(reporte.montoPagosAprobados)} />
+            <Indicador titulo="Pagos rechazados" valor={formatoNumero(reporte.pagosRechazados)} />
+            <Indicador titulo="Monto rechazado" valor={formatoMoneda(reporte.montoPagosRechazados)} />
 
           </div>
 
@@ -670,11 +691,9 @@ export default function Ventas() {
 
           <p className="text-muted small">
 
-            Los montos corresponden a pedidos registrados
-            y no necesariamente a pagos acreditados.
-
-            Las devoluciones de productos todavía no
-            están descontadas de estos indicadores.
+            Los importes de pagos se obtienen del historial persistido
+            por ventas-service. Las devoluciones no alteran el total
+            original de la venta.
 
           </p>
 

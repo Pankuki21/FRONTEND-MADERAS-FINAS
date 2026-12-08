@@ -32,6 +32,11 @@ import PedidosConsulta from './pages/vendedor/PedidosConsulta';
 import Carrito from './pages/Carrito';
 import Checkout from './pages/Checkout';
 import ResultadoCompra from './pages/ResultadoCompra';
+import MisDespachos from './pages/MisDespachos';
+import Inventario from './pages/admin/Inventario';
+import Compras from './pages/admin/Compras';
+import HistorialReportes from './pages/admin/HistorialReportes';
+import Pagos from './pages/admin/Pagos';
 
 import {
   guardarCarrito,
@@ -191,6 +196,11 @@ export function RutasApp({
       />
 
       <Route
+        path="/mis-despachos"
+        element={protegerRuta(['cliente'], <MisDespachos />)}
+      />
+
+      <Route
         path="/carrito"
         element={protegerTienda(
           <Carrito
@@ -255,6 +265,11 @@ export function RutasApp({
         path="/admin/despachos"
         element={protegerRuta(['admin'], <Despachos />)}
       />
+
+      <Route path="/admin/inventario" element={protegerRuta(['admin'], <Inventario />)} />
+      <Route path="/admin/compras" element={protegerRuta(['admin'], <Compras />)} />
+      <Route path="/admin/reportes/historial" element={protegerRuta(['admin'], <HistorialReportes />)} />
+      <Route path="/admin/pagos" element={protegerRuta(['admin'], <Pagos />)} />
     </Routes>
   );
 }

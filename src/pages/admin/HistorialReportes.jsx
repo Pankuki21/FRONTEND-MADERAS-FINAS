@@ -1,0 +1,10 @@
+import { useEffect, useState } from 'react';
+import { apiDeleteSavedReport, apiRenameSavedReport, apiSavedReports } from '../../api';
+export default function HistorialReportes() {
+  const [reportes,setReportes]=useState([]); const [error,setError]=useState('');
+  const cargar=()=>apiSavedReports().then(setReportes).catch(e=>setError(e.message));
+  useEffect(()=>{cargar();},[]);
+  const renombrar=async r=>{const nombre=window.prompt('Nuevo nombre del reporte',r.nombre);if(!nombre?.trim())return;try{await apiRenameSavedReport(r.id,{nombre:nombre.trim(),descripcion:r.descripcion||''});cargar();}catch(e){setError(e.message);}};
+  const eliminar=async r=>{if(!window.confirm(`¿Eliminar “${r.nombre}”?`))return;try{await apiDeleteSavedReport(r.id);cargar();}catch(e){setError(e.message);}};
+  return <section className="container py-4"><p className="text-uppercase small text-warning fw-bold mb-1">Análisis comercial</p><h1>Historial de reportes</h1><p className="text-muted">Consulta, renombra y elimina reportes de ventas guardados.</p>{error&&<div className="alert alert-danger">{error}</div>}<div className="d-flex justify-content-end mb-3"><button className="btn btn-outline-secondary" onClick={cargar}>Actualizar</button></div><div className="row g-3">{reportes.map(r=><div className="col-12 col-lg-6" key={r.id}><article className="card h-100"><div className="card-body"><div className="d-flex justify-content-between"><h2 className="h5">{r.nombre}</h2><span className="badge bg-secondary">{r.desde} – {r.hasta}</span></div><p className="text-muted">{r.descripcion||'Reporte de ventas y pagos'}</p><small>Guardado: {r.creadoEn?new Date(r.creadoEn).toLocaleString('es-CL'):'—'}</small><div className="mt-3 d-flex gap-2"><button className="btn btn-outline-primary btn-sm" onClick={()=>renombrar(r)}>Renombrar</button><button className="btn btn-outline-danger btn-sm" onClick={()=>eliminar(r)}>Eliminar</button></div></div></article></div>)}{!reportes.length&&<div className="col-12"><div className="alert alert-light">Aún no hay reportes guardados. Guárdalos desde Reporte de ventas.</div></div>}</div></section>;
+}

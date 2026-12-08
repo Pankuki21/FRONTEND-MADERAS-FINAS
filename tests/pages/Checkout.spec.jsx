@@ -103,7 +103,9 @@ describe('Checkout - Maderas Finas', () => {
               id: 'PED-100',
               creadoEn: '2026-12-04T12:00:00Z',
               total: 250000,
-              estado: 'Pendiente'
+              estado: 'Pendiente',
+              articulos: [{ codigo: 'PR001', nombre: producto.nombre, precio: 250000, cantidad: 1 }],
+              pago: { id: 1, estado: 'APROBADO', metodo: 'SIMULADO', referencia: 'MF-TEST', monto: 250000 }
             },
             201
           );
@@ -302,6 +304,19 @@ describe('Checkout - Maderas Finas', () => {
     ).toBe(0);
   });
 
+  it('rechaza nombres y apellidos fuera de los límites', () => {
+    montar();
+    cambiar('nombre', 'A');
+    confirmarCompra();
+    expect(screen.getByRole('alert').textContent).toContain('nombre válido');
+    completarFormulario();
+    cambiar('nombre', 'Ana');
+    cambiar('apellidos', 'A'.repeat(101));
+    confirmarCompra();
+    expect(screen.getByRole('alert').textContent).toContain('apellidos válidos');
+    expect(solicitudesPost()).toHaveLength(0);
+  });
+
   it('debe rechazar un correo inválido', () => {
 
     montar();
@@ -334,6 +349,24 @@ describe('Checkout - Maderas Finas', () => {
     expect(
       screen.getByRole('alert').textContent
     ).toContain('dirección válida');
+  });
+
+  it('rechaza una comuna que no pertenece a la región seleccionada', () => {
+    montar();
+    completarFormulario();
+    cambiar('region', 'Región de Arica y Parinacota');
+    cambiar('comuna', 'Santiago');
+    confirmarCompra();
+    expect(screen.getByRole('alert').textContent).toContain('región y comuna válidas');
+    expect(solicitudesPost()).toHaveLength(0);
+  });
+
+  it('rechaza productos no presentes en el catálogo local', () => {
+    montar({ items: [{ codigo: 'NO-EXISTE', cantidad: 1 }] });
+    completarFormulario();
+    confirmarCompra();
+    expect(screen.getByRole('alert').textContent).toContain('productos válidos');
+    expect(solicitudesPost()).toHaveLength(0);
   });
 
   it('debe completar los datos del cliente registrado', () => {
@@ -494,6 +527,15 @@ describe('Checkout - Maderas Finas', () => {
 
   it('debe conservar el carrito si el pago falla', async () => {
 
+    fetchMock.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      if (ruta.endsWith('/orders') && opciones.method === 'POST') {
+        const datos = JSON.parse(opciones.body);
+        return respuesta({ id: 'PED-101', creadoEn: '2026-12-04T12:00:00Z', total: 250000, estado: 'Anulado', articulos: [{ codigo: 'PR001', nombre: producto.nombre, precio: 250000, cantidad: 1 }], pago: { id: 2, estado: datos.pago.estado, metodo: 'SIMULADO', referencia: datos.pago.referencia, monto: 250000 } }, 201);
+      }
+      return respuesta([{ ...producto, stock: 24 }]);
+    });
+
     montar({
       ruta: '/checkout?pago=fallido'
     });
@@ -514,13 +556,9 @@ describe('Checkout - Maderas Finas', () => {
       obtenerCarrito()
     ).toEqual(carrito);
 
-    expect(
-      localStorage.getItem('checkout_pendiente')
-    ).not.toBeNull();
-
-    expect(
-      solicitudesPost().length
-    ).toBe(0);
+    expect(localStorage.getItem('checkout_pendiente')).toBeNull();
+    expect(solicitudesPost().length).toBe(1);
+    expect(JSON.parse(solicitudesPost()[0][1].body).pago.estado).toBe('RECHAZADO');
   });
 
   it('debe informar si el backend no registra el pedido', async () => {
@@ -556,6 +594,46 @@ describe('Checkout - Maderas Finas', () => {
     expect(
       obtenerResultado()
     ).toBeNull();
+  });
+
+  it('conserva la venta registrada y permite reintentar solo el despacho', async () => {
+    let intentosDespacho = 0;
+    fetchMock.mockImplementation(async (url, opciones = {}) => {
+      const ruta = String(url);
+      if (ruta.endsWith('/orders') && opciones.method === 'POST') {
+        return respuesta({ id: 'PED-REINTENTO', creadoEn: '2026-12-08T12:00:00Z', total: 250000, estado: 'Pendiente', articulos: [{ codigo: 'PR001', precio: 250000, cantidad: 1 }], pago: { estado: 'APROBADO', metodo: 'SIMULADO', referencia: 'R-1' } }, 201);
+      }
+      if (ruta.endsWith('/shipments') && opciones.method === 'POST') {
+        intentosDespacho += 1;
+        return intentosDespacho === 1
+          ? respuesta({ message: 'Despacho no disponible' }, 503)
+          : respuesta({ id: 'DES-REINTENTO', estado: 'Preparando' }, 201);
+      }
+      if (ruta.endsWith('/products')) return respuesta([{ ...producto, stock: 24 }]);
+      return respuesta({}, 404);
+    });
+    montar();
+    completarFormulario();
+    confirmarCompra();
+    expect((await screen.findByRole('alert')).textContent).toContain('La venta PED-REINTENTO quedó guardada');
+    expect(solicitudesPost().filter(([url]) => String(url).endsWith('/orders'))).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /reintentar creación del despacho/i }));
+    expect(await screen.findByText('Resultado guardado')).toBeTruthy();
+    expect(solicitudesPost().filter(([url]) => String(url).endsWith('/orders'))).toHaveLength(1);
+    expect(solicitudesPost().filter(([url]) => String(url).endsWith('/shipments'))).toHaveLength(2);
+  });
+
+  it('retoma la venta pendiente del mismo carrito sin registrar otra venta', async () => {
+    localStorage.setItem('checkout_pendiente', JSON.stringify({
+      firmaCarrito: JSON.stringify([['PR001', 1]]), ventaId: 'PED-PENDIENTE', fecha: '2026-12-07T10:00:00Z', total: 250000,
+      pago: { estado: 'APROBADO', metodo: 'SIMULADO' },
+      datos: { nombre: 'Ana', apellidos: 'Perez', email: 'ana.prueba@gmail.com', direccion: 'Calle de prueba 123', region: usuario.region, comuna: usuario.comuna }
+    }));
+    montar();
+    confirmarCompra();
+    expect(await screen.findByText('Resultado guardado')).toBeTruthy();
+    expect(solicitudesPost().filter(([url]) => String(url).endsWith('/orders'))).toHaveLength(0);
+    expect(solicitudesPost().filter(([url]) => String(url).endsWith('/shipments'))).toHaveLength(1);
   });
 
 });

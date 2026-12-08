@@ -106,6 +106,10 @@ describe('Catálogo de productos - Maderas Finas', () => {
     ).toBeNull();
   });
 
+  it('acepta valores nulos al solicitar una eliminación inocua', () => {
+    expect(eliminarProducto(null)).toHaveLength(6);
+  });
+
   it('no debe incluir productos eliminados', () => {
 
     guardarProducto(nuevoProducto);
@@ -187,6 +191,15 @@ describe('Catálogo de productos - Maderas Finas', () => {
     expect(
       obtenerProductos().length
     ).toBe(6);
+  });
+
+  it('usa respaldo si el contenido del catálogo es JSON válido pero no es arreglo', () => {
+    localStorage.setItem('maderas_finas_productos', JSON.stringify({ codigo: 'PR001' }));
+    expect(obtenerProductos()).toHaveLength(6);
+  });
+
+  it('busca de forma segura cuando el código recibido es nulo', () => {
+    expect(obtenerProductoPorCodigo(null)).toBeNull();
   });
 
 });
@@ -291,6 +304,12 @@ describe('Carrito de compras - Maderas Finas', () => {
     expect(
       obtenerCarrito()
     ).toEqual([]);
+  });
+
+  it('usa respaldo si el carrito almacenado no es un arreglo y calcula valores opcionales', () => {
+    localStorage.setItem('maderas_finas_carrito', JSON.stringify({ articulo: 'PR001' }));
+    expect(obtenerCarrito()).toEqual([]);
+    expect(calcularTotalCarrito([{ precio: null, cantidad: 0 }, {}])).toBe(0);
   });
 
 });

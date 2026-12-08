@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { obtenerProductos, guardarCarrito, guardarCatalogoProductos } from '../data/mockData';
-import { apiCreateOrder, apiProducts, apiRequest } from '../api';
+import { apiCreateOrder, apiCreateShipment, apiProducts } from '../api';
 import { regionesChile } from '../data/ubicaciones';
 
 const RESULTADO_COMPRA_KEY = 'resultado_ultima_compra';
@@ -123,16 +123,12 @@ export default function Checkout({ carrito, setCarrito, usuarioActual }) {
     }
 
     const catalogoActual = obtenerProductos();
-    const stockDisponible = Boolean(ventaPendiente) || productosPedido.every((producto) => {
-      const actual = catalogoActual.find(({ codigo }) => codigo === producto.codigo);
-      return actual && Number.isInteger(producto.cantidad) && producto.cantidad > 0 && producto.cantidad <= Number(actual.stock);
-    });
     const total = productosPedido.reduce((suma, producto) => suma + Number(producto.precio) * producto.cantidad, 0);
     const numero = `MF-${Date.now()}`;
     const compra = {
       numero,
       fecha: new Date().toISOString(),
-      estado: ventaPendiente || (stockDisponible && !simularFallo) ? 'exitosa' : 'fallida',
+      estado: 'fallida',
       cliente: `${datosPedido.nombre} ${datosPedido.apellidos}`,
       nombre: datosPedido.nombre,
       apellidos: datosPedido.apellidos,
@@ -148,20 +144,30 @@ export default function Checkout({ carrito, setCarrito, usuarioActual }) {
       articulos: productosPedido.map(({ codigo, nombre, imagen, precio, cantidad }) => ({ codigo, nombre, imagen, precio: Number(precio), cantidad })),
       subtotal: total,
       total,
-      motivoFallo: !stockDisponible
-        ? 'No se pudo completar el pago porque ya no hay stock suficiente para todos los productos.'
-        : simularFallo ? 'No se pudo completar el pago. Puedes volver a intentarlo.' : '',
+      motivoFallo: simularFallo ? 'No se pudo completar el pago. Puedes volver a intentarlo.' : '',
     };
+
+    const stockInsuficiente = productosPedido.find(producto =>
+      Number.isFinite(Number(producto.stock))
+      && Number(producto.stock) < Number(producto.cantidad)
+    );
+    if (stockInsuficiente && !ventaPendiente) {
+      compra.motivoFallo = `No hay stock suficiente para ${stockInsuficiente.nombre}.`;
+      localStorage.setItem(RESULTADO_COMPRA_KEY, JSON.stringify(compra));
+      navigate('/resultado-pago/fallida');
+      return;
+    }
 
     let ventaIdRegistrada = ventaPendiente?.ventaId || null;
 
     try {
-      if (compra.estado === 'exitosa') {
-        if (ventaPendiente) {
+      if (ventaPendiente) {
           compra.numero = ventaPendiente.ventaId;
           compra.fecha = ventaPendiente.fecha || compra.fecha;
           compra.total = Number(ventaPendiente.total ?? compra.total);
-        } else {
+          compra.estado = 'exitosa';
+          compra.pago = ventaPendiente.pago || null;
+      } else {
           const pedido = await apiCreateOrder({
             cliente: compra.cliente,
             email: compra.email,
@@ -171,34 +177,53 @@ export default function Checkout({ carrito, setCarrito, usuarioActual }) {
             region: datosPedido.region,
             comuna: datosPedido.comuna,
             indicaciones: datosPedido.indicaciones,
+            pago: {
+              estado: simularFallo ? 'RECHAZADO' : 'APROBADO',
+              metodo: 'SIMULADO',
+              referencia: numero,
+            },
             articulos: compra.articulos.map(({ codigo, cantidad }) => ({ codigo, cantidad })),
           });
           ventaIdRegistrada = pedido.id;
           compra.numero = pedido.id;
           compra.fecha = pedido.creadoEn;
           compra.total = Number(pedido.total);
-          localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({
-            datos: datosPedido,
-            firmaCarrito: firmaCarrito(carrito),
-            ventaId: pedido.id,
-            fecha: pedido.creadoEn,
-            total: Number(pedido.total),
-          }));
-        }
+          compra.pago = pedido.pago;
+          compra.estado = pedido.pago?.estado === 'APROBADO' ? 'exitosa' : 'fallida';
+          compra.motivoFallo = compra.estado === 'fallida'
+            ? 'El servicio de pagos rechazó la operación.'
+            : '';
+          compra.articulos = pedido.articulos.map(articulo => {
+            const producto = catalogoActual.find(item => item.codigo === articulo.codigo);
+            return {
+              ...articulo,
+              imagen: producto?.imagen || '',
+              precio: Number(articulo.precio),
+              cantidad: Number(articulo.cantidad)
+            };
+          });
+          if (compra.estado === 'exitosa') {
+            localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({
+              datos: datosPedido,
+              firmaCarrito: firmaCarrito(carrito),
+              ventaId: pedido.id,
+              fecha: pedido.creadoEn,
+              total: Number(pedido.total),
+              pago: pedido.pago,
+            }));
+          }
+      }
 
-        const despacho = await apiRequest('shipments', {
-          method: 'POST',
-          body: {
+      if (compra.estado === 'exitosa') {
+        const despacho = await apiCreateShipment({
             ventaId: compra.numero,
             direccion: datosPedido.direccion,
             piso: datosPedido.piso || null,
             region: datosPedido.region,
             comuna: datosPedido.comuna,
             indicaciones: datosPedido.indicaciones || null,
-          },
         });
         compra.despachoId = despacho.id;
-        compra.estado = 'exitosa';
         const productosActualizados = await apiProducts().catch(() => null);
         if (productosActualizados) guardarCatalogoProductos(productosActualizados);
       }
@@ -210,7 +235,7 @@ export default function Checkout({ carrito, setCarrito, usuarioActual }) {
         guardarCarrito([]);
         setCarrito([]);
       } else {
-        localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({ datos: datosPedido, firmaCarrito: firmaCarrito(carrito) }));
+        localStorage.removeItem(CHECKOUT_DRAFT_KEY);
       }
 
       navigate(`/resultado-pago/${compra.estado}`);

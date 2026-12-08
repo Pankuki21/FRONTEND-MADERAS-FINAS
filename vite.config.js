@@ -70,6 +70,13 @@ export default defineConfig({
 
       reportsDirectory: './coverage',
 
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80
+      },
+
       include: [
         'src/**/*.js',
         'src/**/*.jsx'
@@ -77,6 +84,9 @@ export default defineConfig({
 
       exclude: [
         'src/main.jsx',
+        // Componentes heredados sin rutas activas en la aplicación actual.
+        'src/pages/Admin.jsx',
+        'src/pages/Home.jsx',
         'node_modules/**',
         'tests/**',
         'dist/**',

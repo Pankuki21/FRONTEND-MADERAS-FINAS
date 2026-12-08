@@ -143,7 +143,7 @@ describe('Devoluciones - Maderas Finas', () => {
         const metodo = opciones.method || 'GET';
 
         if (
-          ruta.endsWith('/api/v1/orders') &&
+          ruta.endsWith('/api/v1/r5d1/orders') &&
           metodo === 'GET'
         ) {
 
@@ -152,7 +152,7 @@ describe('Devoluciones - Maderas Finas', () => {
         }
 
         if (
-          ruta.endsWith('/api/v1/returns') &&
+          ruta.endsWith('/api/v1/t8p2/returns') &&
           metodo === 'GET'
         ) {
 
@@ -161,7 +161,7 @@ describe('Devoluciones - Maderas Finas', () => {
         }
 
         if (
-          ruta.endsWith('/api/v1/returns') &&
+          ruta.endsWith('/api/v1/t8p2/returns') &&
           metodo === 'POST'
         ) {
 
@@ -340,7 +340,7 @@ describe('Devoluciones - Maderas Finas', () => {
 
       ([url, opciones]) =>
 
-        String(url).endsWith('/api/v1/returns') &&
+        String(url).endsWith('/api/v1/t8p2/returns') &&
 
         opciones?.method === 'POST'
 
@@ -388,7 +388,7 @@ describe('Devoluciones - Maderas Finas', () => {
     expect(
 
       rutas.some(
-        ruta => ruta.endsWith('/api/v1/orders')
+        ruta => ruta.endsWith('/api/v1/r5d1/orders')
       )
 
     ).toBe(true);
@@ -396,7 +396,7 @@ describe('Devoluciones - Maderas Finas', () => {
     expect(
 
       rutas.some(
-        ruta => ruta.endsWith('/api/v1/returns')
+        ruta => ruta.endsWith('/api/v1/t8p2/returns')
       )
 
     ).toBe(true);

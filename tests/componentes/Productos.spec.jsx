@@ -182,7 +182,7 @@ describe('Catálogo público - Maderas Finas', () => {
       fetchMock.mock.calls[0];
 
     expect(String(url))
-      .toMatch(/\/api\/v1\/products$/);
+      .toMatch(/\/api\/v1\/x2k8\/products$/);
 
     expect(opciones.method || 'GET')
       .toBe('GET');

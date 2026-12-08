@@ -316,4 +316,11 @@ describe('Carrito de compras - Maderas Finas', () => {
     ).toBeNull();
   });
 
+  it('trata una cantidad cero como cantidad visible inicial pero bloquea el checkout', () => {
+    montar([{ ...item, cantidad: 0 }]);
+    expect(screen.getAllByText('1', { selector: 'strong' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /revisa el stock para continuar/i }).disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toContain('Revisa las cantidades');
+  });
+
 });

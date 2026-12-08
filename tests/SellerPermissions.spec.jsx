@@ -121,7 +121,7 @@ describe('Permisos del vendedor - Maderas Finas', () => {
         const ruta = String(url);
         const metodo = opciones.method || 'GET';
 
-        if (metodo === 'PUT' && ruta.includes('/api/v1/orders/')) {
+        if (metodo === 'PUT' && ruta.includes('/api/v1/r5d1/orders/')) {
           const id = ruta.match(/orders\/(\d+)\/status/)?.[1];
           const pedido = pedidos.find(item => item.id === `PED-${id}`);
           const actualizado = {
@@ -140,11 +140,11 @@ describe('Permisos del vendedor - Maderas Finas', () => {
 
         }
 
-        if (ruta.endsWith('/api/v1/products')) {
+        if (ruta.endsWith('/api/v1/x2k8/products')) {
           return respuesta(productos);
         }
 
-        if (ruta.endsWith('/api/v1/orders')) {
+        if (ruta.endsWith('/api/v1/r5d1/orders')) {
           return respuesta(pedidos);
         }
 
@@ -298,7 +298,7 @@ describe('Permisos del vendedor - Maderas Finas', () => {
       target: { value: 'En preparación' }
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/orders/2/status'),
+      expect.stringContaining('/api/v1/r5d1/orders/2/status'),
       expect.objectContaining({ method: 'PUT' })
     );
 

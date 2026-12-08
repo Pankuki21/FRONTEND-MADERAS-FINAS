@@ -176,6 +176,19 @@ export default function ResultadoCompra() {
         </header>
 
         {!exitosa && <div className="alert alert-warning text-start" role="status">{mensajeFallo}</div>}
+        {resultado.pago && (
+          <div className={`alert ${resultado.pago.estado === 'APROBADO' ? 'alert-success' : 'alert-secondary'} text-start`}>
+            <strong>Estado del pago:</strong> {resultado.pago.estado}
+            {' · '}
+            <strong>Método:</strong> {resultado.pago.metodo}
+            {resultado.pago.referencia && (
+              <>
+                {' · '}
+                <strong>Referencia:</strong> {resultado.pago.referencia}
+              </>
+            )}
+          </div>
+        )}
         <p className="text-muted purchase-result-caption">{exitosa ? 'Completa la siguiente información y guarda tu comprobante.' : 'Detalle de compra.'}</p>
 
         <div className="purchase-customer text-start">

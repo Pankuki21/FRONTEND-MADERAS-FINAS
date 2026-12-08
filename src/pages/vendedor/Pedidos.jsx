@@ -20,12 +20,19 @@ export default function Pedidos() {
   const [nuevoPedido, setNuevoPedido] = useState({ cliente: '', email: '', telefono: '', direccion: '', piso: '', region: '', comuna: '', indicaciones: '', codigoProducto: '', cantidad: '1' });
   const [articulos, setArticulos] = useState([]);
   const [errorCarga, setErrorCarga] = useState('');
+  const [busquedaProducto, setBusquedaProducto] = useState('');
+  const [busquedaPedido, setBusquedaPedido] = useState('');
+  const [filtroEstado, setFiltroEstado] = useState('');
 
   useEffect(() => {
     Promise.all([apiProducts(), apiOrders()]).then(([ps, os]) => { setProductos(ps); setPedidos(os); }).catch(e => setErrorCarga(e.message || 'No se pudieron cargar los pedidos.'));
   }, []);
 
   const totalPedido = articulos.reduce((total, articulo) => total + articulo.precio * articulo.cantidad, 0);
+  const pedidosFiltrados = pedidos.filter(pedido => {
+    const texto = `${pedido.id} ${pedido.cliente} ${pedido.email} ${(pedido.articulos || []).map(item => item.nombre).join(' ')}`.toLowerCase();
+    return texto.includes(busquedaPedido.trim().toLowerCase()) && (!filtroEstado || pedido.estado === filtroEstado);
+  });
 
   const manejarCambio = (evento) => {
     const { name, value } = evento.target;
@@ -238,9 +245,22 @@ export default function Pedidos() {
         </div>
       </div>
 
-      <div className="card orders-panel shadow-sm">
-        <div className="card-header fw-bold">Pedidos registrados</div>
+      <article className="card orders-panel shadow-sm">
+        <div className="card-header"><h2 className="h6 fw-bold mb-0">Pedidos registrados</h2></div>
         <div className="card-body">
+          <div className="row g-3 mb-3">
+            <div className="col-12 col-md-8">
+              <label className="form-label" htmlFor="buscar-pedido">Buscar pedido</label>
+              <input id="buscar-pedido" className="form-control" value={busquedaPedido} onChange={evento => setBusquedaPedido(evento.target.value)} placeholder="Pedido o cliente" />
+            </div>
+            <div className="col-12 col-md-4">
+              <label className="form-label" htmlFor="filtro-estado-pedido">Estado</label>
+              <select id="filtro-estado-pedido" className="form-select" value={filtroEstado} onChange={evento => setFiltroEstado(evento.target.value)}>
+                <option value="">Todos los estados</option>
+                {ESTADOS_PEDIDO.map(estado => <option key={estado} value={estado}>{estado}</option>)}
+              </select>
+            </div>
+          </div>
           {pedidos.length === 0 ? (
             <p className="text-muted mb-0">Aún no hay pedidos registrados.</p>
           ) : (
@@ -250,7 +270,7 @@ export default function Pedidos() {
                   <tr><th>Pedido</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Estado</th></tr>
                 </thead>
                 <tbody>
-                  {pedidos.map(pedido => (
+                  {pedidosFiltrados.map(pedido => (
                     <tr key={pedido.id}>
                       <td><strong>{pedido.id}</strong><br /><small>{new Date(pedido.creadoEn).toLocaleDateString('es-CL')}</small></td>
                       <td>{pedido.cliente}<br /><small>{pedido.email}</small>{pedido.telefono && <><br /><small>{pedido.telefono}</small></>}</td>
@@ -263,12 +283,30 @@ export default function Pedidos() {
                       </td>
                     </tr>
                   ))}
+                  {pedidosFiltrados.length === 0 && <tr><td colSpan="5" className="text-center text-muted">No se encontraron pedidos.</td></tr>}
                 </tbody>
               </table>
             </div>
           )}
         </div>
-      </div>
+      </article>
+
+      <article className="card orders-panel shadow-sm mt-4">
+        <div className="card-body">
+          <h2 className="h5 mb-3">Consulta de productos</h2>
+          <label className="visually-hidden" htmlFor="buscar-productos-pedido">Buscar productos</label>
+          <input id="buscar-productos-pedido" className="form-control mb-3" placeholder="Buscar por código, nombre o categoría" value={busquedaProducto} onChange={evento => setBusquedaProducto(evento.target.value)} />
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead><tr><th>Código</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Disponibilidad</th></tr></thead>
+              <tbody>
+                {productos.filter(producto => `${producto.codigo} ${producto.nombre} ${producto.categoria}`.toLowerCase().includes(busquedaProducto.trim().toLowerCase())).map(producto => <tr key={producto.codigo}><td>{producto.codigo}</td><td>{producto.nombre}</td><td>{producto.categoria || '—'}</td><td>{formatoPrecio(producto.precio)}</td><td>{producto.stock}</td><td><span className={`badge ${Number(producto.stock) > 0 ? 'bg-success' : 'bg-danger'}`}>{Number(producto.stock) > 0 ? 'Disponible' : 'Sin stock'}</span></td></tr>)}
+                {!productos.length && <tr><td colSpan="6" className="text-center text-muted">No hay productos disponibles.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
     </section>
   );
 }

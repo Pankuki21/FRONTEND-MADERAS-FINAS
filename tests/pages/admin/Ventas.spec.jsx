@@ -290,7 +290,7 @@ describe('Reportes de ventas - Maderas Finas', () => {
     const [url] = fetchMock.mock.calls[0];
 
     expect(String(url)).toContain(
-      `/api/v1/reports/sales?desde=${desde}&hasta=${hasta}`
+      `/api/v1/z3h7/reports/sales?desde=${desde}&hasta=${hasta}`
     );
 
   });

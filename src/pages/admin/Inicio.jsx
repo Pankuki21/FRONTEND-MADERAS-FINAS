@@ -191,6 +191,11 @@ export default function Inicio() {
 
         </div>
 
+        <div className="col-12 col-md-6 col-lg-3"><article className="card admin-dashboard-card h-100"><div className="card-body d-flex flex-column"><h2>Inventario</h2><p>Consulta existencias, registra ajustes y revisa movimientos.</p><Link to="/admin/inventario" className="btn btn-madera mt-auto align-self-start">Gestionar inventario</Link></div></article></div>
+        <div className="col-12 col-md-6 col-lg-3"><article className="card admin-dashboard-card h-100"><div className="card-body d-flex flex-column"><h2>Proveedores y compras</h2><p>Mantén proveedores, crea órdenes y registra recepciones.</p><Link to="/admin/compras" className="btn btn-madera mt-auto align-self-start">Gestionar compras</Link></div></article></div>
+        <div className="col-12 col-md-6 col-lg-3"><article className="card admin-dashboard-card h-100"><div className="card-body d-flex flex-column"><h2>Pagos</h2><p>Consulta los pagos asociados a las ventas y sus referencias.</p><Link to="/admin/pagos" className="btn btn-madera mt-auto align-self-start">Consultar pagos</Link></div></article></div>
+        <div className="col-12 col-md-6 col-lg-3"><article className="card admin-dashboard-card h-100"><div className="card-body d-flex flex-column"><h2>Historial de reportes</h2><p>Renombra y elimina reportes guardados.</p><Link to="/admin/reportes/historial" className="btn btn-madera mt-auto align-self-start">Ver historial</Link></div></article></div>
+
       </div>
 
     </section>
