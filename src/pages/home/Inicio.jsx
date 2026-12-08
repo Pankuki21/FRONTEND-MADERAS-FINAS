@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { obtenerProductos } from '../../data/mockData';
 import { correoValido } from '../../data/validaciones';
+import { articulosBlog } from '../../data/blog';
 
 const datosContactoIniciales = { nombre: '', email: '', mensaje: '' };
 
@@ -199,30 +200,29 @@ export default function Inicio({ modoInterno = false }) {
           <p className="eyebrow text-center mb-1">Nuestro trabajo</p>
           <h2 className="text-center mb-4">Blog</h2>
           <div className="row g-4">
-            <div className="col-md-6">
-              <article className="card blog-card h-100">
-                <img className="card-img-top" src="/img/blog/blog_1.jpg" alt="Producción de muebles de Maderas Finas" loading="lazy" />
-                <div className="card-body">
-                  <h3 className="card-title">Producción de muebles en Maderas Finas</h3>
-                  <p className="card-text">
-                    Conoce cómo Maderas Finas organiza sus distintas líneas de
-                    producción para fabricar sus muebles.
-                  </p>
-                </div>
-              </article>
-            </div>
-            <div className="col-md-6">
-              <article className="card blog-card h-100">
-                <img className="card-img-top" src="/img/blog/blog_2.jpg" alt="Líneas de producción de Maderas Finas" loading="lazy" />
-                <div className="card-body">
-                  <h3 className="card-title">Las líneas de producción</h3>
-                  <p className="card-text">
-                    Conoce las etapas de corte, ensamblaje, acabado y embalaje
-                    presentes en la fábrica.
-                  </p>
-                </div>
-              </article>
-            </div>
+            {articulosBlog.map(articulo => (
+              <div className="col-md-6" key={articulo.slug}>
+                <article className="card blog-card h-100 shadow-sm">
+                  <img
+                    className="card-img-top"
+                    src={articulo.imagen}
+                    alt={articulo.textoAlternativo}
+                    loading="lazy"
+                  />
+                  <div className="card-body d-flex flex-column">
+                    <p className="eyebrow mb-1">{articulo.categoria}</p>
+                    <h3 className="card-title">{articulo.titulo}</h3>
+                    <p className="card-text">{articulo.resumen}</p>
+                    <Link
+                      to={`/blog/${articulo.slug}`}
+                      className="btn btn-madera btn-sm mt-auto"
+                    >
+                      Leer publicación
+                    </Link>
+                  </div>
+                </article>
+              </div>
+            ))}
           </div>
         </div>
       </section>

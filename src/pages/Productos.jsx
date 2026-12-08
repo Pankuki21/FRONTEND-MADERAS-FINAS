@@ -205,12 +205,8 @@ export default function Productos({ setCarrito }) {
                 </p>
 
                 {/* PRECIO */}
-                <p
-                  className="fw-bold fs-4 mb-3"
-                  style={{ color: '#5c3a21' }}
-                >
-                  {formatoPrecio(prod.precio)}
-                </p>
+                {Number(prod.precioAnterior) > Number(prod.precio) && <p className="mb-0 text-muted"><del>{formatoPrecio(prod.precioAnterior)}</del> <span className="badge text-bg-danger">-{Math.round(((Number(prod.precioAnterior) - Number(prod.precio)) / Number(prod.precioAnterior)) * 100)}%</span></p>}
+                <p className="fw-bold fs-4 mb-3" style={{ color: '#5c3a21' }}>{formatoPrecio(prod.precio)}</p>
 
                 {/* STOCK DISPONIBLE */}
                 <span

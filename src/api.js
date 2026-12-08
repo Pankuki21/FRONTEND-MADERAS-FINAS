@@ -16,13 +16,15 @@ const MASCARAS = {
   payments: 'r5d1',
   shipments: 't8p2',
   returns: 't8p2',
-  reports: 'z3h7'
+  reports: 'z3h7',
+  offers: 'm3p9'
 };
 
 function rutaPublica(path) {
   const [recurso, ...resto] = path.split('/');
   const mascara = MASCARAS[recurso];
   if (!mascara) return path;
+  if (recurso === 'offers' && resto.length === 0) return mascara;
   return resto.length
     ? `${mascara}/${recurso}/${resto.join('/')}`
     : `${mascara}/${recurso}`;
@@ -124,6 +126,7 @@ export const apiRefresh = async () =>
 // PRODUCTOS
 
 export const apiProducts = () => apiRequest('products');
+export const apiOffers = () => apiRequest('offers');
 
 export const apiProductByCode = codigo =>
   apiRequest(`products/${encodeURIComponent(codigo)}`);

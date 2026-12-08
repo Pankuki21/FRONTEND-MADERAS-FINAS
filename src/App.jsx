@@ -11,6 +11,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
 import Inicio from './pages/home/Inicio';
+import BlogDetalle from './pages/BlogDetalle';
 import Productos from './pages/Productos';
 import Categorias from './pages/Categorias';
 import Ofertas from './pages/Ofertas';
@@ -141,6 +142,11 @@ export function RutasApp({
       />
 
       <Route
+        path="/blog/:slug"
+        element={<BlogDetalle />}
+      />
+
+      <Route
         path="/productos"
         element={protegerTienda(
           <Productos setCarrito={setCarrito} />
@@ -159,7 +165,7 @@ export function RutasApp({
 
       <Route
         path="/ofertas"
-        element={protegerTienda(<Ofertas />)}
+        element={protegerTienda(<Ofertas setCarrito={setCarrito} />)}
       />
 
       <Route

@@ -55,6 +55,7 @@ export default function ProductoDetalle() {
                 </div>
               </dl>
 
+              {Number(producto.precioAnterior) > Number(producto.precio) && <p className="mb-1 text-muted"><del>${Number(producto.precioAnterior).toLocaleString('cl-CL')}</del> <span className="badge text-bg-danger">-{Math.round(((Number(producto.precioAnterior) - Number(producto.precio)) / Number(producto.precioAnterior)) * 100)}%</span></p>}
               <p className="product-detail-price fw-bold mb-0">
                 ${producto.precio.toLocaleString('cl-CL')}
               </p>

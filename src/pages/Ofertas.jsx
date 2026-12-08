@@ -1,13 +1,75 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { obtenerOfertas } from '../data/ofertas';
+import { apiOffers } from '../api';
+import { obtenerOfertas, calcularDescuento } from '../data/ofertas';
+import { guardarCarrito, obtenerCarrito } from '../data/mockData';
 
-export default function Ofertas() {
-  const [ofertas, setOfertas] = useState([]);
+export default function Ofertas({ setCarrito }) {
+  const [ofertas, setOfertas] = useState(() => obtenerOfertas());
+  const [errorCarga, setErrorCarga] = useState('');
+  const [mensajeCarrito, setMensajeCarrito] = useState('');
+  const [productoAgregado, setProductoAgregado] = useState('');
+  const temporizadorAgregado = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(temporizadorAgregado.current), []);
 
   useEffect(() => {
-    setOfertas(obtenerOfertas());
+    apiOffers()
+      .then(productos => {
+        const ofertasApi = (Array.isArray(productos) ? productos : [])
+          .filter(producto => Number(producto.stock) > 0 && Number(producto.precioAnterior) > Number(producto.precio))
+          .map(producto => ({
+            ...producto,
+            precioOferta: Number(producto.precio),
+            precioAnterior: Number(producto.precioAnterior),
+            descuento: calcularDescuento(Number(producto.precioAnterior), Number(producto.precio))
+          }));
+        setOfertas(ofertasApi);
+        setErrorCarga('');
+      })
+      .catch(() => {
+        setOfertas(obtenerOfertas());
+        setErrorCarga('No se pudieron actualizar las ofertas desde el catálogo.');
+      });
   }, []);
+
+  const agregarAlCarrito = producto => {
+    const carritoActual = obtenerCarrito();
+    const existente = carritoActual.find(item => item.codigo === producto.codigo);
+
+    if (Number(producto.stock) <= 0) {
+      setMensajeCarrito(`Lo sentimos, "${producto.nombre}" está agotado.`);
+      return;
+    }
+    if (existente && Number(existente.cantidad || 1) >= Number(producto.stock)) {
+      setMensajeCarrito(`No puedes agregar más unidades de "${producto.nombre}". Stock máximo alcanzado.`);
+      return;
+    }
+
+    const nuevoCarrito = existente
+      ? carritoActual.map(item => item.codigo === producto.codigo
+          ? {
+              ...item,
+              precio: Number(producto.precioOferta),
+              cantidad: Number(item.cantidad || 1) + 1
+            }
+          : item)
+      : [...carritoActual, {
+          ...producto,
+          precio: Number(producto.precioOferta),
+          cantidad: 1
+        }];
+
+    guardarCarrito(nuevoCarrito);
+    setCarrito?.(nuevoCarrito);
+    setProductoAgregado(producto.codigo);
+    setMensajeCarrito(`"${producto.nombre}" se agregó correctamente al carrito.`);
+    window.clearTimeout(temporizadorAgregado.current);
+    temporizadorAgregado.current = window.setTimeout(
+      () => setProductoAgregado(''),
+      2200
+    );
+  };
 
   return (
     <div className="offers-page">
@@ -31,6 +93,14 @@ export default function Ofertas() {
             Ver catálogo completo
           </Link>
         </div>
+
+        {errorCarga && <div className="alert alert-warning" role="status">{errorCarga}</div>}
+        {mensajeCarrito && (
+          <div className="alert alert-info alert-dismissible fade show" role="status" aria-live="polite">
+            {mensajeCarrito}
+            <button type="button" className="btn-close" aria-label="Cerrar mensaje" onClick={() => setMensajeCarrito('')} />
+          </div>
+        )}
 
         {ofertas.length > 0 ? (
           <div className="row g-4">
@@ -61,9 +131,22 @@ export default function Ofertas() {
                       <span className="visually-hidden">Precio oferta: </span>
                       ${producto.precioOferta.toLocaleString('cl-CL')}
                     </p>
-                    <Link to={`/productos/${producto.codigo}`} className="btn btn-madera mt-auto">
+                    <Link to={`/productos/${producto.codigo}`} className="btn btn-outline-madera mb-2">
                       Ver detalle
                     </Link>
+                    <button
+                      type="button"
+                      className={`btn btn-agregar-carrito mt-auto ${productoAgregado === producto.codigo ? 'is-added' : ''}`}
+                      disabled={Number(producto.stock) <= 0}
+                      onClick={() => agregarAlCarrito(producto)}
+                      aria-live="polite"
+                    >
+                      {Number(producto.stock) <= 0
+                        ? 'Producto agotado'
+                        : productoAgregado === producto.codigo
+                          ? 'Agregado al carrito ✓'
+                          : 'Agregar al carrito'}
+                    </button>
                   </div>
                 </article>
               </div>

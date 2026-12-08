@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiCreateProduct, apiDeleteProduct, apiProducts, apiUpdateProduct } from '../../api';
 import { guardarCatalogoProductos } from '../../data/mockData';
 
-const PRODUCTO_VACIO = { codigo: '', nombre: '', categoria: 'Muebles', material: '', tiempo: 1, precio: 0, stock: 0, stockCritico: 5, imagen: '' };
+const PRODUCTO_VACIO = { codigo: '', nombre: '', categoria: 'Muebles', material: '', tiempo: 1, precio: 0, precioAnterior: '', stock: 0, stockCritico: 5, imagen: '' };
 const formatoPrecio = (valor) => `$${Number(valor).toLocaleString('es-CL')}`;
 
 export default function ProductosAdmin() {
@@ -33,9 +33,10 @@ export default function ProductosAdmin() {
     const imagen = producto.imagen.trim();
     const tiempo = Number(producto.tiempo);
     const precio = Number(producto.precio);
+    const precioAnterior = producto.precioAnterior === '' || producto.precioAnterior == null ? null : Number(producto.precioAnterior);
     const stock = Number(producto.stock);
     const stockCritico = Number(producto.stockCritico);
-    if (!codigo || !nombre || !material || !imagen || !Number.isInteger(tiempo) || tiempo < 1 || !Number.isFinite(precio) || precio < 0 || !Number.isInteger(stock) || stock < 0 || !Number.isInteger(stockCritico) || stockCritico < 0) {
+    if (!codigo || !nombre || !material || !imagen || !Number.isInteger(tiempo) || tiempo < 1 || !Number.isFinite(precio) || precio < 0 || (precioAnterior !== null && (!Number.isFinite(precioAnterior) || precioAnterior <= precio)) || !Number.isInteger(stock) || stock < 0 || !Number.isInteger(stockCritico) || stockCritico < 0) {
       alert('Completa todos los campos correctamente.');
       return;
     }
@@ -43,7 +44,7 @@ export default function ProductosAdmin() {
       alert('Ya existe un producto con ese código.');
       return;
     }
-    const payload = { ...producto, codigo, nombre, material, imagen, tiempo, precio, stock, stockCritico };
+    const payload = { ...producto, codigo, nombre, material, imagen, tiempo, precio, precioAnterior, stock, stockCritico };
     try {
       if (editando) await apiUpdateProduct(producto.codigo, payload); else await apiCreateProduct(payload);
       await cargarProductos(); limpiar();
@@ -83,6 +84,7 @@ export default function ProductosAdmin() {
               <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-material">Material</label><input id="producto-material" className="form-control" name="material" value={producto.material} onChange={cambiar} maxLength="80" required /></div>
               <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-tiempo">Fabricación (días)</label><input id="producto-tiempo" type="number" className="form-control" min="1" step="1" name="tiempo" value={producto.tiempo} onChange={cambiar} required /></div>
               <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-precio">Precio</label><input id="producto-precio" type="number" className="form-control" min="0" step="1" name="precio" value={producto.precio} onChange={cambiar} required /></div>
+              <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-precio-anterior">Precio anterior (opcional, para oferta)</label><input id="producto-precio-anterior" type="number" className="form-control" min="0" step="1" name="precioAnterior" value={producto.precioAnterior ?? ''} onChange={cambiar} /></div>
               <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-stock">Stock</label><input id="producto-stock" type="number" className="form-control" min="0" step="1" name="stock" value={producto.stock} onChange={cambiar} required /></div>
               <div className="col-12 col-md-4"><label className="form-label" htmlFor="producto-stock-critico">Stock crítico</label><input id="producto-stock-critico" type="number" className="form-control" min="0" step="1" name="stockCritico" value={producto.stockCritico} onChange={cambiar} required /></div>
               <div className="col-12"><label className="form-label" htmlFor="producto-imagen">Nombre de imagen</label><input id="producto-imagen" className="form-control" name="imagen" placeholder="mesa-comedor.jpg" value={producto.imagen} onChange={cambiar} required /></div>

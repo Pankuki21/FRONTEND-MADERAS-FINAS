@@ -552,7 +552,7 @@ export default function Despachos({ modoVendedor = false }) {
                               'estado',
                               evento.target.value
                             )}
-                            disabled={guardando || ['Entregado', 'Anulado'].includes(despacho.estado)}
+                            disabled={guardando}
                           >
                             {ESTADOS_DESPACHO.map(estado => (
                               <option key={estado} value={estado}>{estado}</option>
@@ -574,7 +574,7 @@ export default function Despachos({ modoVendedor = false }) {
                               'transportista',
                               evento.target.value
                             )}
-                            disabled={guardando || ['Entregado', 'Anulado'].includes(despacho.estado)}
+                            disabled={guardando}
                           />
                           <label className="visually-hidden" htmlFor={`seguimiento-${despacho.id}`}>
                             Código de seguimiento {despacho.id}
@@ -582,7 +582,7 @@ export default function Despachos({ modoVendedor = false }) {
                           <input
                             id={`seguimiento-${despacho.id}`}
                             className="form-control form-control-sm"
-                            placeholder="Código de seguimiento"
+                            placeholder="Se genera al guardar"
                             maxLength="80"
                             value={edicion.codigoSeguimiento}
                             onChange={evento => cambiarEdicion(
@@ -590,7 +590,7 @@ export default function Despachos({ modoVendedor = false }) {
                               'codigoSeguimiento',
                               evento.target.value
                             )}
-                            disabled={guardando || ['Entregado', 'Anulado'].includes(despacho.estado)}
+                            disabled={guardando}
                           />
                         </td>
                         <td>
@@ -608,7 +608,7 @@ export default function Despachos({ modoVendedor = false }) {
                               'observacion',
                               evento.target.value
                             )}
-                            disabled={guardando || ['Entregado', 'Anulado'].includes(despacho.estado)}
+                            disabled={guardando}
                           />
                         </td>
                         <td>
@@ -617,7 +617,7 @@ export default function Despachos({ modoVendedor = false }) {
                               className="btn btn-madera btn-sm"
                               type="button"
                               onClick={() => guardarCambios(despacho)}
-                              disabled={guardando || ['Entregado', 'Anulado'].includes(despacho.estado)}
+                              disabled={guardando}
                             >
                               Guardar cambios
                             </button>
